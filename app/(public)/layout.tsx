@@ -3,6 +3,7 @@ import { ReactNode } from 'react'
 import Navbar from './_components/Navbar'
 import PwaInit from './_components/PwaInit'
 import CookieBanner from './_components/CookieBanner'
+import SinMarcoEnPanel from './_components/SinMarcoEnPanel'
 import AttributionCapture from './_components/AttributionCapture'
 import PageViewTracker from './_components/PageViewTracker'
 
@@ -60,9 +61,9 @@ function Footer() {
 export default function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col min-h-screen">
-      <Navbar/>
+      <SinMarcoEnPanel><Navbar/></SinMarcoEnPanel>
       <div className="flex-1">{children}</div>
-      <Footer/>
+      <SinMarcoEnPanel><Footer/></SinMarcoEnPanel>
       <PwaInit/>
       <AttributionCapture/>
       <PageViewTracker/>

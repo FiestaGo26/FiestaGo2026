@@ -49,19 +49,22 @@ export default function Navbar() {
   const panelHref = auth.isProvider ? '/proveedor/panel' : '/mi-cuenta'
 
   const link = 'whitespace-nowrap text-[15px] font-semibold text-ink px-3 py-2 hover:underline underline-offset-[6px] decoration-2'
+  // Menú central: entre 1024 y 1279 px no cabe todo junto al logo y a la
+  // derecha, así que se aprieta (px-2, sin gap) y lo secundario sale desde xl.
+  const midLink = 'whitespace-nowrap text-[15px] font-semibold text-ink px-2 xl:px-3 py-2 hover:underline underline-offset-[6px] decoration-2'
 
   return (
     <header className="sticky top-0 z-50 bg-[#f4f1ec] font-[family-name:var(--font-schibsted)] tracking-[-0.01em]">
       <nav className="max-w-[1440px] mx-auto px-4 md:px-8 h-20 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-3" aria-label="FiestaGo — inicio">
+        <Link href="/" className="flex shrink-0 items-center gap-3" aria-label="FiestaGo — inicio">
           <img src="/logo.svg" alt="" className="h-12 w-auto" />
           <span className="hidden sm:inline text-[22px] font-extrabold tracking-[-0.06em] text-ink">FiestaGo</span>
         </Link>
-        <div className="hidden lg:flex items-center gap-1">
-          <Link href="/proveedores" className={link}>Proveedores</Link>
-          <Link href="/servicios" className={link}>Servicios</Link>
+        <div className="hidden lg:flex min-w-0 items-center xl:gap-1">
+          <Link href="/proveedores" className={midLink}>Proveedores</Link>
+          <Link href="/servicios" className={midLink}>Servicios</Link>
           <div className="relative group">
-            <button className={`${link} inline-flex items-center gap-1.5`}>
+            <button className={`${midLink} inline-flex items-center gap-1.5`}>
               Celebraciones
               <svg width="10" height="7" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
             </button>
@@ -80,15 +83,15 @@ export default function Navbar() {
               </div>
             </div>
           </div>
-          <Link href="/monta-tu-celebracion" className={link}>Monta tu celebración</Link>
-          <Link href="/calculadora" className={link}>Calculadora</Link>
-          <Link href="/eventos-reales" className={link}>Inspírate</Link>
+          <Link href="/monta-tu-celebracion" className={midLink}>Monta tu celebración</Link>
+          <Link href="/calculadora" className={`${midLink} hidden xl:inline-flex`}>Calculadora</Link>
+          <Link href="/eventos-reales" className={`${midLink} hidden xl:inline-flex`}>Inspírate</Link>
           {auth.email && !auth.isProvider && (
-            <Link href="/mi-evento" className={link}>Mi evento</Link>
+            <Link href="/mi-evento" className={`${midLink} hidden 2xl:inline-flex`}>Mi evento</Link>
           )}
         </div>
 
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <Link href="/favoritos"
             aria-label="Mis favoritos"
             className="relative w-11 h-11 flex items-center justify-center text-ink hover:bg-[#dedad3] transition-colors">
@@ -105,7 +108,7 @@ export default function Navbar() {
 
           {auth.email && !auth.loading && (
             <>
-              <Link href={panelHref} className={`${link} hidden md:inline-flex`}>
+              <Link href={panelHref} className={`${link} hidden sm:inline-flex`}>
                 {auth.isProvider ? 'Mi panel' : 'Mi cuenta'}
               </Link>
               <button onClick={handleLogout}
@@ -115,9 +118,14 @@ export default function Navbar() {
             </>
           )}
 
-          <Link href="/profesionales" className={`${link} hidden xl:inline-flex`}>Soy proveedor</Link>
-          <Link href="/login" className={`${link} hidden sm:inline-flex`}>Acceder</Link>
-          <Link href="/registro" className={`${link} hidden 2xl:inline-flex`}>Hazte socio</Link>
+          {/* Sin sesión: alta y acceso. Con sesión ya están «Mi panel/Mi cuenta» y «Salir». */}
+          {!auth.email && (
+            <>
+              <Link href="/profesionales" className={`${link} hidden 2xl:inline-flex`}>Soy proveedor</Link>
+              <Link href="/login" className={`${link} hidden sm:inline-flex`}>Acceder</Link>
+              <Link href="/registro" className={`${link} hidden 2xl:inline-flex`}>Hazte socio</Link>
+            </>
+          )}
           <Link href="/servicios"
             className="inline-flex items-center h-11 px-5 bg-[#0a0a0a] text-[#f4f1ec] text-[15px] font-semibold hover:bg-[#2a2826] active:translate-y-px transition-colors">
             Reservar
