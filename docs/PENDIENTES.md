@@ -82,6 +82,25 @@ Después, las bios:
   60 días, bloqueo de fecha / presupuesto gratis 48 h, piloto de cumple infantil en
   Valencia y l'Horta, regla del CEO por "servicio central del evento".
 
+## 0. Plan para estar operativos al 100 % en enero de 2027 (apuntado el 10-12-2026)
+
+**Mariano**
+- [ ] Antes del 20-12: gestor → alta en Hacienda (036, epígrafe de intermediación) y en autónomos con tarifa plana
+      con fecha 1-1-2027; pedir la ayuda de Trabajastur; preguntar por DAC7 (modelo 238) y por la facturación de la Garantía.
+- [ ] Antes del 20-12: cuenta de Stripe de FiestaGo verificada y Connect activado (cuentas Express, España).
+      Dejar en Netlify las claves de PRUEBA (sk_test_…) para probarlo todo antes de enero.
+- [ ] Antes del 31-12: Anthropic → desactivar recarga automática, clave de administrador (ANTHROPIC_ADMIN_KEY) y saldo en el panel.
+- [ ] Antes del 31-12: conectores de HeyGen y Supabase en la tarea programada de vídeos; reactivar WhatsApp; cuentas de redes (Upload-Post).
+- [ ] Primera semana de enero: reunión con WoW (presentación del piloto) y visitas a locales de Asturias (lista en el panel → Captación).
+
+**Claude**
+- [ ] Cobro real de las reservas (hoy simulado): señal y resto con Stripe en la cuenta del proveedor, igual que en los acuerdos.
+- [ ] Facturas automáticas con cada pago (facturación delegada) y aviso al proveedor a los 75 días sin cobrar.
+- [ ] Prueba completa del recorrido con las claves de prueba de Stripe: ficha → propuesta → reserva → cancelación → cobro del proveedor.
+- [ ] Textos legales al día (Stripe Connect, cancelación por el cliente, acuerdos) y texto de presentación del piloto para WoW.
+- [ ] Vídeos y posts para clientes preparados para la apertura (comuniones y cumpleaños infantiles, Valencia y Asturias).
+- [ ] Día de apertura: panel → Ajustes → «Abrir la web», reactivar redes, claves de Stripe reales y primera búsqueda de proveedores.
+
 ## 1a. Web oculta (10-12-2026)
 La parte pública de fiestago.es muestra solo «Próximamente» (middleware.ts, lib/site-status.ts, tabla
 site_status) y no se indexa, hasta que Mariano se dé de alta. Siguen abiertos el panel de administración, el de
