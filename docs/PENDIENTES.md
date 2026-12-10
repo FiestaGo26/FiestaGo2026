@@ -108,7 +108,14 @@ Garantía** (8 %); el alta como autónomo suele coincidir con el día del servic
   Probar primero con las claves de prueba (sk_test_…). Pendiente: aviso por email a los 75 días sin cobrar, y
   conectar las facturas delegadas con estos pagos. Ojo: la web de reservas antigua todavía usa pagos simulados
   (/api/mock/pay-first).
-- [ ] Enlace de pago + dinero retenido hasta que el proveedor lo pida: Stripe Connect. **Stripe solo deja
+- [x] (10-12) **Cargo directo**: el cliente paga en la cuenta Stripe del proveedor, Stripe le descuenta a él su
+  comisión y FiestaGo no recibe nada salvo el 8 % si el cliente elige la Garantía (Mariano: alta en Hacienda,
+  sin alta de autónomo mientras FiestaGo no ingrese; confirmar con el gestor). En Stripe: webhook de **cuentas
+  conectadas** a /api/webhooks/stripe (checkout.session.completed, checkout.session.expired, account.updated) y su
+  clave en Netlify como STRIPE_CONNECT_WEBHOOK_SECRET.
+- [x] (10-12) **El cliente cancela su reserva él mismo** (Mis reservas → Cancelar mi reserva): ve antes cuánto se le
+  devuelve (Reserva sin riesgo los 7 primeros días o la política del servicio); avisa al proveedor y a FiestaGo
+  para tramitar la devolución. **Stripe solo deja
   retenerlo 90 días en España** (pagos manuales). Falta decidir la configuración y activar Connect en Stripe.
 Estado hoy: los pagos al proveedor son manuales (no hay Stripe Connect); la facturación delegada y el
 régimen «autónomo puntual» ya existen. Falta: Stripe Connect (cuentas de proveedor y pagos cuando él lo

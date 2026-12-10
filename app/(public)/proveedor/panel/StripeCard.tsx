@@ -40,7 +40,7 @@ export default function StripeCard({ providerId, apiFetch }: { providerId: strin
       <h2 className="font-serif text-xl font-bold text-ink mb-1">Cobrar por FiestaGo</h2>
       <p className="text-xs text-ink/60 mb-3 leading-relaxed">
         Tu cliente paga con tarjeta desde el acuerdo. El dinero se queda guardado en tu cuenta de cobros hasta que pulses «Cobrar» (máximo 90 días)
-        y entonces llega a tu banco en 2-3 días. FiestaGo no se queda nada: solo se descuenta lo que cobra el banco por el pago con tarjeta (≈ 1,5 % + 0,25 €).
+        y entonces llega a tu banco en 2-3 días. FiestaGo no se queda nada: el cobro es tuyo y Stripe solo te descuenta su comisión por el pago con tarjeta (≈ 1,5 % + 0,25 €).
       </p>
       {s.error && <p className="text-xs text-red-600 mb-2">{s.error}</p>}
       {!s.account || !s.ready ? (

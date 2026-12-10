@@ -10,17 +10,18 @@ export const dynamic = 'force-dynamic'
 
 // Webhook de Stripe (lib/stripe-connect.ts). Configurar en Stripe → Desarrolladores → Webhooks con
 // la URL https://fiestago.es/api/webhooks/stripe, los eventos checkout.session.completed y
-// account.updated ("escuchar eventos de cuentas conectadas" activado para account.updated),
+// account.updated, como webhook de CUENTAS CONECTADAS (los pagos son cargos directos en la cuenta del proveedor),
 // y guardar su clave de firma en Netlify como STRIPE_WEBHOOK_SECRET.
 export async function POST(req: NextRequest) {
-  const secret = process.env.STRIPE_WEBHOOK_SECRET
-  if (!secret) return NextResponse.json({ error: 'Webhook sin configurar' }, { status: 500 })
-  let event
-  try {
-    event = stripe().webhooks.constructEvent(await req.text(), req.headers.get('stripe-signature') || '', secret)
-  } catch (err: any) {
-    return NextResponse.json({ error: `Firma no válida: ${err.message}` }, { status: 400 })
+  // Dos webhooks posibles: el de la cuenta de FiestaGo y el de cuentas conectadas (pagos de los proveedores)
+  const secrets = [process.env.STRIPE_WEBHOOK_SECRET, process.env.STRIPE_CONNECT_WEBHOOK_SECRET].filter(Boolean) as string[]
+  if (!secrets.length) return NextResponse.json({ error: 'Webhook sin configurar' }, { status: 500 })
+  const raw = await req.text(), sig = req.headers.get('stripe-signature') || ''
+  let event: any = null, lastErr = ''
+  for (const secret of secrets) {
+    try { event = stripe().webhooks.constructEvent(raw, sig, secret); break } catch (err: any) { lastErr = err.message }
   }
+  if (!event) return NextResponse.json({ error: `Firma no válida: ${lastErr}` }, { status: 400 })
   const supabase = createAdminClient()
 
   if (event.type === 'checkout.session.completed') {

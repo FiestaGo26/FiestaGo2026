@@ -289,6 +289,9 @@ function EmptyState({ emoji, title, hint, cta }: { emoji: string; title: string;
 }
 
 function BookingCard({ booking, onReviewed }: { booking: Booking; onReviewed?: (b: Partial<Booking> & { id: string }) => void }) {
+  const [cancelInfo, setCancelInfo] = useState<{ paid: number; refund: { percent: number; amount: number; rule: string } } | null>(null)
+  const [cancelReason, setCancelReason] = useState('')
+  const [cancelling, setCancelling] = useState(false)
   const status = STATUS_LABEL[booking.status] || STATUS_LABEL.pending
   const date   = new Date(booking.event_date)
   const dateF  = `${String(date.getDate()).padStart(2,'0')}/${String(date.getMonth()+1).padStart(2,'0')}/${date.getFullYear()}`
@@ -306,6 +309,8 @@ function BookingCard({ booking, onReviewed }: { booking: Booking; onReviewed?: (
   // proveedor. Después la gestionamos en /admin contra la Garantía.
   const canReportIncident = !!booking.provider_id
     && booking.status !== 'cancelled'
+  // Cancelar la reserva uno mismo (Reserva sin riesgo los 7 primeros días tras la señal)
+  const canCancel = ['pending', 'confirmed'].includes(booking.status) && !eventPassed
 
   const [showChat,     setShowChat]     = useState(false)
   const [showIncident, setShowIncident] = useState(false)
@@ -395,6 +400,16 @@ function BookingCard({ booking, onReviewed }: { booking: Booking; onReviewed?: (
               ★ Dejar reseña
             </button>
           )}
+          {canCancel && !cancelInfo && (
+            <button onClick={async () => {
+                const r = await fetch(`/api/bookings/${booking.id}/cancel`).then(r => r.json()).catch(() => null)
+                if (!r || r.error) { toast.error(r?.error || 'No se ha podido consultar'); return }
+                setCancelInfo(r)
+              }}
+              className="text-xs font-bold text-ink/55 hover:text-ink transition-colors flex items-center gap-1">
+              Cancelar mi reserva
+            </button>
+          )}
           {canReportIncident && (
             <button onClick={() => setShowIncident(true)}
               className="text-xs font-bold text-red-500 hover:text-red-700 transition-colors flex items-center gap-1">
@@ -402,6 +417,37 @@ function BookingCard({ booking, onReviewed }: { booking: Booking; onReviewed?: (
             </button>
           )}
         </div>
+
+        {/* Cancelar la reserva: primero enseña cuánto se le devuelve */}
+        {cancelInfo && (
+          <div className="mt-3 pt-3 border-t border-stone-100">
+            <p className="text-sm text-ink mb-1">
+              {cancelInfo.paid > 0
+                ? <>Si cancelas ahora te devolvemos <strong>{formatEuro(cancelInfo.refund.amount)}</strong> de {formatEuro(cancelInfo.paid)} pagados ({cancelInfo.refund.rule}).</>
+                : <>Todavía no has pagado nada: puedes cancelar sin coste.</>}
+            </p>
+            <p className="text-[11px] text-ink/50 mb-2">La devolución llega en un máximo de 5 días hábiles, al mismo medio de pago.</p>
+            <input value={cancelReason} onChange={e => setCancelReason(e.target.value)} maxLength={500}
+              placeholder="¿Por qué cancelas? (opcional)"
+              className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm text-ink outline-none focus:border-coral mb-2"/>
+            <div className="flex gap-2">
+              <button disabled={cancelling} onClick={async () => {
+                  setCancelling(true)
+                  const res = await fetch(`/api/bookings/${booking.id}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: cancelReason }) })
+                  const d = await res.json().catch(() => ({}))
+                  setCancelling(false)
+                  if (!res.ok) { toast.error(d.error || 'No se ha podido cancelar'); return }
+                  toast.success('Reserva cancelada. Te hemos enviado un email con los detalles.')
+                  setCancelInfo(null)
+                  onReviewed?.({ id: booking.id, status: 'cancelled' } as any)
+                }}
+                className="bg-rose-600 text-white font-bold text-xs px-4 py-2 rounded-xl disabled:opacity-50">
+                {cancelling ? 'Cancelando…' : 'Sí, cancelar la reserva'}
+              </button>
+              <button onClick={() => setCancelInfo(null)} className="text-xs text-ink/55 hover:text-ink px-3">No, mantenerla</button>
+            </div>
+          </div>
+        )}
 
         {/* Formulario de reseña */}
         {canReview && showForm && (

@@ -8,10 +8,12 @@
 //   tiene en "pagos manuales": se queda ahí hasta que el proveedor pulsa
 //   "Cobrar". Stripe solo permite retenerlo 90 días en España: avisamos
 //   antes de que se cumplan.
-// · FiestaGo no cobra nada al proveedor en el piloto: la comisión de la
-//   plataforma solo cubre lo que cobra Stripe por el pago con tarjeta
-//   (STRIPE_FEE_PCT + STRIPE_FEE_FIXED) y, si el cliente elige la Garantía
-//   de Éxito FiestaGo, el 8 % de la Garantía.
+// · El cobro se hace directamente en la cuenta del proveedor (cargo
+//   directo): el dinero es suyo desde el primer momento, Stripe le descuenta
+//   a él su comisión por la tarjeta y FiestaGo no recibe nada ni factura
+//   nada (10-12-2026: Mariano se da de alta en Hacienda pero no como
+//   autónomo mientras FiestaGo no tenga ingresos). Solo si el cliente elige
+//   la Garantía de Éxito FiestaGo, el 8 % de la Garantía va a FiestaGo.
 //
 // Sin STRIPE_SECRET_KEY no hace nada (configured() = false).
 // ───────────────────────────────────────────────────────────────────────
@@ -122,9 +124,9 @@ export async function checkoutForAgreement(supabase: SupabaseClient, token: stri
   if (!(amount > 0.5)) throw new Error(kind === 'senal' ? 'Este acuerdo no tiene señal' : 'No queda nada por pagar')
   if (kind === 'senal' && paid > 0) throw new Error('La señal ya está pagada')
 
-  // Comisión de la plataforma: lo que cobra Stripe + la parte de Garantía (solo si la eligió)
-  const guaranteePart = guarantee ? amount - amount / (1 + FEE_RATE) : 0
-  const fee = Math.min(amount, Math.round((stripeFee(amount) + guaranteePart) * 100) / 100)
+  // FiestaGo solo recibe la parte de la Garantía, si el cliente la eligió. La comisión
+  // de Stripe por la tarjeta la paga el proveedor (cargo directo en su cuenta).
+  const fee = guarantee ? Math.round((amount - amount / (1 + FEE_RATE)) * 100) / 100 : 0
 
   const { data: row, error } = await supabase.from('agreement_payments')
     .insert({ agreement_id: a.id, provider_id: a.provider_id, kind, amount, application_fee: fee }).select('id').single()
@@ -135,15 +137,13 @@ export async function checkoutForAgreement(supabase: SupabaseClient, token: stri
     mode: 'payment', customer_email: a.client_email, locale: 'es',
     line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: cents(amount), product_data: { name: `${label} · ${a.service_title} · ${prov.name}` } } }],
     payment_intent_data: {
-      on_behalf_of: prov.stripe_account_id,
-      transfer_data: { destination: prov.stripe_account_id },
-      application_fee_amount: cents(fee),
+      ...(fee > 0 ? { application_fee_amount: cents(fee) } : {}),
       metadata: { agreement_payment_id: row.id, agreement_id: a.id },
     },
     metadata: { agreement_payment_id: row.id, agreement_id: a.id },
     success_url: `${APP_URL()}/acuerdo/${a.token}?pago=ok`,
     cancel_url: `${APP_URL()}/acuerdo/${a.token}`,
-  })
+  }, { stripeAccount: prov.stripe_account_id })   // cargo directo: el pago es del proveedor
   await supabase.from('agreement_payments').update({ checkout_session_id: session.id }).eq('id', row.id)
   return session.url!
 }
