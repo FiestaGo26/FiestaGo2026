@@ -82,6 +82,14 @@ Después, las bios:
   60 días, bloqueo de fecha / presupuesto gratis 48 h, piloto de cumple infantil en
   Valencia y l'Horta, regla del CEO por "servicio central del evento".
 
+## 1a. Web oculta (10-12-2026)
+La parte pública de fiestago.es muestra solo «Próximamente» (middleware.ts, lib/site-status.ts, tabla
+site_status) y no se indexa, hasta que Mariano se dé de alta. Siguen abiertos el panel de administración, el de
+los proveedores ya dados de alta y los enlaces ya enviados (propuestas, acuerdos, Tu celebración, pagos, /q/).
+Pausados: búsqueda y emails de captación, seguimientos, recordatorios a proveedores, plan de captación diario,
+acciones del CEO, contenido diario y publicación en redes (social_autopublish = false). Para reabrir:
+panel → Ajustes → «Abrir la web» (y volver a activar la publicación en redes en el panel del CEO).
+
 ## 1c. Piloto de 2 meses con una asociación (31-10-2026, pendiente de concretar)
 Idea de Mariano: empezar «a tope» con una asociación de ~48-50 socios (nombre por confirmar: «WoW»).
 - Que los socios se den de alta y **traigan a los proveedores con los que trabajan** (lo necesitan todos:

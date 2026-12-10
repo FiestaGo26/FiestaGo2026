@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isSiteHidden } from '@/lib/site-status'
 import { createAdminClient } from '@/lib/supabase'
 import { claimNextAction, completeAction } from '@/lib/ceo-actions'
 
@@ -13,6 +14,8 @@ export const dynamic = 'force-dynamic'
 // paso tiene su propio presupuesto de 60s en Netlify.
 
 export async function POST(req: NextRequest) {
+  // Web oculta (lib/site-status.ts): nada de captación, emails ni contenido hacia fuera
+  if (await isSiteHidden()) return NextResponse.json({ ok: true, skipped: 'web oculta' })
   const cronSecret = process.env.CRON_SECRET
   if (!cronSecret || req.headers.get('x-cron-secret') !== cronSecret) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })

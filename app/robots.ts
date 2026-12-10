@@ -1,6 +1,11 @@
 import type { MetadataRoute } from 'next'
+import { isSiteHidden } from '@/lib/site-status'
 
-export default function robots(): MetadataRoute.Robots {
+export const dynamic = 'force-dynamic'
+
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  // Con la web oculta (lib/site-status.ts), nada indexable
+  if (await isSiteHidden()) return { rules: [{ userAgent: '*', disallow: '/' }] }
   return {
     rules: [
       { userAgent: '*',

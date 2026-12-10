@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase'
 import { publishNext, syncMetrics } from '@/lib/social-publisher'
 import { checkBalances } from '@/lib/balance-watch'
+import { isSiteHidden } from '@/lib/site-status'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -25,6 +26,8 @@ export async function POST(req: NextRequest) {
   if (!checkAuth(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   const body = await req.json().catch(() => ({}))
   const supabase = createAdminClient()
+  // Web oculta: no se publica nada (métricas y saldos sí)
+  if (body.op !== 'metrics' && body.op !== 'balances' && await isSiteHidden()) return NextResponse.json({ ok: true, skipped: 'web oculta' })
   try {
     const result = body.op === 'metrics' ? await syncMetrics(supabase)
       : body.op === 'balances' ? await checkBalances(supabase)

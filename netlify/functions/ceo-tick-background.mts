@@ -24,6 +24,7 @@ import { releaseHolds } from '../../lib/date-holds'
 import { holdFollowups } from '../../lib/proposals'
 import { remindIncompleteProfiles } from '../../lib/provider-completeness'
 import { sendDailyPlan } from '../../lib/captacion'
+import { isSiteHidden } from '../../lib/site-status'
 import { publishNext } from '../../lib/social-publisher'
 
 const MAX_ACTIONS = 20
@@ -153,7 +154,8 @@ export default async (req: Request) => {
   // proveedor que aún no ha mandado su propuesta. Solo en horario de día.
   // Lunes a las 10: recordatorio a los proveedores con la ficha incompleta
   const mn = madridNow()
-  if (mn.monday && mn.hour === 10 && new Date().getUTCMinutes() < 10) {
+  const webOculta = await isSiteHidden()   // web oculta: sin recordatorios a proveedores ni plan de captación
+  if (!webOculta && mn.monday && mn.hour === 10 && new Date().getUTCMinutes() < 10) {
     try {
       out.profile_reminders = await remindIncompleteProfiles(supabase)
     } catch (err: any) {
@@ -162,7 +164,7 @@ export default async (req: Request) => {
   }
   // Lunes a viernes a las 8: plan de captación del día a Mariano (lib/captacion.ts)
   const wd = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Madrid', weekday: 'short' }).format(new Date())
-  if (!['Sat', 'Sun'].includes(wd) && mn.hour === 8 && new Date().getUTCMinutes() < 10) {
+  if (!webOculta && !['Sat', 'Sun'].includes(wd) && mn.hour === 8 && new Date().getUTCMinutes() < 10) {
     try {
       out.captacion_plan = await sendDailyPlan(supabase)
     } catch (err: any) {

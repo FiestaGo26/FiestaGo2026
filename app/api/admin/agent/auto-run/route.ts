@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isSiteHidden } from '@/lib/site-status'
 import { createAdminClient } from '@/lib/supabase'
 import { CATEGORIES } from '@/lib/constants'
 import { buildEmailDraft, buildDmDraft } from '@/lib/outreach'
@@ -79,6 +80,8 @@ async function claudeWebSearch(prompt: string, maxUses: number = 4, attempt: num
 // POST /api/admin/agent/auto-run
 // body: { category, city, count }
 export async function POST(req: NextRequest) {
+  // Web oculta (lib/site-status.ts): nada de captación, emails ni contenido hacia fuera
+  if (await isSiteHidden()) return NextResponse.json({ ok: true, skipped: 'web oculta' })
   if (!checkCronAuth(req)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }

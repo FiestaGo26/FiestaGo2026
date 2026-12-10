@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isSiteHidden } from '@/lib/site-status'
 import { createAdminClient } from '@/lib/supabase'
 import { buildEmailFollowup, buildDmFollowup } from '@/lib/outreach'
 import { emailProviderOutreach } from '@/lib/resend'
@@ -31,6 +32,8 @@ function checkAuth(req: NextRequest) {
 //    siguiente draft y pone tag='Toca DM follow-up' para que Mariano lo
 //    mande a mano desde Instagram (Meta no permite bot DMs).
 export async function POST(req: NextRequest) {
+  // Web oculta (lib/site-status.ts): nada de captación, emails ni contenido hacia fuera
+  if (await isSiteHidden()) return NextResponse.json({ ok: true, skipped: 'web oculta' })
   if (!checkAuth(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
 
   const body = await req.json().catch(() => ({}))

@@ -12,6 +12,7 @@ import EnvCheckCard from './EnvCheckCard'
 import CeoAgent from './CeoAgent'
 import Captacion from './Captacion'
 import Visitas from './Visitas'
+import SiteStatusCard from './SiteStatusCard'
 
 const ADMIN_PASS = typeof window !== 'undefined'
   ? localStorage.getItem('fg_admin_pass') || '' : ''
@@ -2540,6 +2541,7 @@ export default function AdminPage() {
 
           {section === 'settings' && (
             <div style={{ maxWidth:560 }}>
+              <SiteStatusCard />
               {[
                 ['Comisión por defecto','8% por transacción (configurable en constants.ts)'],
                 ['Primera transacción','0% — política fija no editable'],

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isSiteHidden } from '@/lib/site-status'
 import { createAdminClient } from '@/lib/supabase'
 import { pickPillarForToday, pickTopic, generateContent, PILLARS, activeMode } from '@/lib/content-planner'
 import { generateVideo, isConfigured } from '@/lib/heygen'
@@ -30,6 +31,8 @@ function checkAuth(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // Web oculta (lib/site-status.ts): nada de captación, emails ni contenido hacia fuera
+  if (await isSiteHidden()) return NextResponse.json({ ok: true, skipped: 'web oculta' })
   if (!checkAuth(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
 
   // Permitir override manual desde admin (force=true reemplaza el del día)

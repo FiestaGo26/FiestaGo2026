@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isSiteHidden } from '@/lib/site-status'
 import { runProviderSearch } from '@/lib/provider-search'
 
 export const runtime = 'nodejs'
@@ -16,6 +17,8 @@ function checkAuth(req: NextRequest) {
 //   body: { category, city, count? }
 // Buscador 100% gratis (OSM + DuckDuckGo). Lógica en lib/provider-search.ts.
 export async function POST(req: NextRequest) {
+  // Web oculta (lib/site-status.ts): nada de captación, emails ni contenido hacia fuera
+  if (await isSiteHidden()) return NextResponse.json({ ok: true, skipped: 'web oculta' })
   if (!checkAuth(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   const body = await req.json().catch(() => ({}))
   const result = await runProviderSearch(body)
