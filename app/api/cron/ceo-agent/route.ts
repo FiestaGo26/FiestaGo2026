@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase'
 import { runCeoRoutine, type CeoKind } from '@/lib/ceo-agent'
+import { runAgent } from '@/lib/agents/runtime'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -45,11 +46,14 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const result = await runCeoRoutine(supabase, kind, {
-      adminUrl: `${base}/admin?section=ceo`,
-      email:    body.email !== false,
-    })
-    return NextResponse.json({ ok: true, kind, ...result })
+    // Torre de control: el Cerebro solo trabaja si está activado y sin pausa
+    const run = await runAgent('cerebro', kind === 'weekly' ? 'Informe semanal del CEO' : 'Parte diario del CEO',
+      () => runCeoRoutine(supabase, kind, {
+        adminUrl: `${base}/admin?section=ceo`,
+        email:    body.email !== false,
+      }))
+    if (!run.ran) return NextResponse.json({ ok: true, kind, skipped: true, reason: `Torre de control: ${run.reason}` })
+    return NextResponse.json({ ok: true, kind, ...run.result })
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Error en la rutina del CEO' }, { status: 500 })
   }

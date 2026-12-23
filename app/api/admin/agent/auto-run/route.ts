@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { runAgent } from '@/lib/agents/runtime'
 import { isSiteHidden } from '@/lib/site-status'
 import { createAdminClient } from '@/lib/supabase'
 import { CATEGORIES } from '@/lib/constants'
@@ -79,7 +80,7 @@ async function claudeWebSearch(prompt: string, maxUses: number = 4, attempt: num
 
 // POST /api/admin/agent/auto-run
 // body: { category, city, count }
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   // Web oculta (lib/site-status.ts): nada de captación, emails ni contenido hacia fuera
   if (await isSiteHidden()) return NextResponse.json({ ok: true, skipped: 'web oculta' })
   if (!checkCronAuth(req)) {
@@ -316,4 +317,13 @@ Formato — SOLO este JSON, sin texto extra:
     log(`❌ ${err.message}`)
     return NextResponse.json({ error: err.message, logs }, { status: 500 })
   }
+}
+
+// Torre de control: este endpoint es trabajo del agente «rastrear». Solo
+// corre si está activado, sin pausa y dentro de sus topes (lib/agents/runtime.ts).
+export async function POST(req: NextRequest) {
+  if (!checkCronAuth(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  const run = await runAgent('rastrear', 'Captación automática (Apify + Claude)', () => handlePOST(req))
+  if (run.ran) return run.result
+  return NextResponse.json({ ok: true, skipped: `Torre de control: ${run.reason}` })
 }

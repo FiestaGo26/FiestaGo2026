@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase'
 import { publishNext, syncMetrics } from '@/lib/social-publisher'
 import { checkBalances } from '@/lib/balance-watch'
 import { isSiteHidden } from '@/lib/site-status'
+import { canRun } from '@/lib/agents/runtime'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -28,6 +29,11 @@ export async function POST(req: NextRequest) {
   const supabase = createAdminClient()
   // Web oculta: no se publica nada (métricas y saldos sí)
   if (body.op !== 'metrics' && body.op !== 'balances' && await isSiteHidden()) return NextResponse.json({ ok: true, skipped: 'web oculta' })
+  // Torre de control: publicar es trabajo de «Contenido» (métricas y saldos no)
+  if (body.op !== 'metrics' && body.op !== 'balances') {
+    const gate = await canRun('contenido')
+    if (!gate.ok) return NextResponse.json({ ok: true, skipped: `Torre de control: ${gate.reason}` })
+  }
   try {
     const result = body.op === 'metrics' ? await syncMetrics(supabase)
       : body.op === 'balances' ? await checkBalances(supabase)

@@ -26,6 +26,7 @@ import { remindIncompleteProfiles } from '../../lib/provider-completeness'
 import { sendDailyPlan } from '../../lib/captacion'
 import { isSiteHidden } from '../../lib/site-status'
 import { publishNext } from '../../lib/social-publisher'
+import { canRun, runAgent } from '../../lib/agents/runtime'
 
 const MAX_ACTIONS = 20
 
@@ -52,18 +53,31 @@ async function routineIfMissing(supabase: any, base: string) {
     .eq('kind', kind).is('error', null).gte('created_at', since)
   if ((count ?? 0) > 0) return `${kind}: ya hay informe`
 
-  const r = await runCeoRoutine(supabase, kind, { adminUrl: `${base}/admin?section=ceo`, email: true })
-  return `${kind}: informe ${r.id}`
+  // Torre de control: el Cerebro solo trabaja si está activado y sin pausa
+  const run = await runAgent('cerebro', kind === 'weekly' ? 'Informe semanal del CEO' : 'Parte diario del CEO',
+    () => runCeoRoutine(supabase, kind, { adminUrl: `${base}/admin?section=ceo`, email: true }))
+  if (!run.ran) return `${kind}: torre · ${run.reason}`
+  return `${kind}: informe ${run.result.id}`
 }
 
 async function runQueue(supabase: any, base: string) {
   const log: string[] = []
+  // Torre de control: sin el Cerebro activado no se reclama nada de la cola
+  const gate = await canRun('cerebro')
+  if (!gate.ok) return [`cola: torre · ${gate.reason}`]
   for (let i = 0; i < MAX_ACTIONS; i++) {
     const next: any = await claimNextAction(supabase)
     if (next.none) { log.push(`cola: ${next.reason}`); break }
 
     if (next.type === 'find_providers') {
-      const res = await runProviderSearch(next.body)
+      // La búsqueda es trabajo del agente Rastrear (planta 1)
+      const run = await runAgent('rastrear', next.title, () => runProviderSearch(next.body), { rethrow: false })
+      if (!run.ran) {
+        await completeAction(supabase, next.id, false, { error: `Torre de control: Rastrear no ejecuta (${run.reason})` })
+        log.push(`${next.title}: torre · ${run.reason}`)
+        continue
+      }
+      const res = run.result
       await completeAction(supabase, next.id, !res.error, {
         saved: res.saved, target: res.target, skippedDup: res.skippedDup, skippedNoWa: res.skippedNoWa,
         error: res.error, logs: res.logs.slice(-15),
@@ -73,6 +87,7 @@ async function runQueue(supabase: any, base: string) {
     }
 
     try {
+      const run = await runAgent('cerebro', next.title, async () => {
       const resp = await fetch(base + next.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-cron-secret': process.env.CRON_SECRET || '' },
@@ -84,6 +99,12 @@ async function runQueue(supabase: any, base: string) {
       try { body = JSON.parse(text) } catch { /* HTML de error */ }
       await completeAction(supabase, next.id, resp.ok, { http: String(resp.status), body })
       log.push(`${next.title}: HTTP ${resp.status}`)
+      }, { rethrow: true })
+      if (!run.ran) {
+        await completeAction(supabase, next.id, false, { error: `Torre de control: Cerebro no ejecuta (${run.reason})` })
+        log.push(`${next.title}: torre · ${run.reason}`)
+        break
+      }
     } catch (err: any) {
       await completeAction(supabase, next.id, false, { error: err.message })
       log.push(`${next.title}: ${err.message}`)
@@ -137,7 +158,7 @@ export default async (req: Request) => {
   // publicador respeta el tope diario y deja 3 h entre piezas de la misma
   // cuenta; el workflow de GitHub queda de respaldo.
   const { hour } = madridNow()
-  if (hour >= 9 && hour < 21) {
+  if (hour >= 9 && hour < 21 && (await canRun('contenido')).ok) {
     try {
       out.social = await publishNext(supabase)
     } catch (err: any) {
