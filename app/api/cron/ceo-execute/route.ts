@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isSiteHidden } from '@/lib/site-status'
 import { createAdminClient } from '@/lib/supabase'
 import { claimNextAction, completeAction } from '@/lib/ceo-actions'
+import { canRun } from '@/lib/agents/runtime'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -30,5 +31,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true })
   }
 
+  // Torre de control: sin el Cerebro activado no se reclama nada
+  const gate = await canRun('cerebro')
+  if (!gate.ok) return NextResponse.json({ none: true, reason: `Torre de control: ${gate.reason}` })
   return NextResponse.json(await claimNextAction(supabase))
 }

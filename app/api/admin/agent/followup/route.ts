@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { runAgent } from '@/lib/agents/runtime'
 import { isSiteHidden } from '@/lib/site-status'
 import { createAdminClient } from '@/lib/supabase'
 import { buildEmailFollowup, buildDmFollowup } from '@/lib/outreach'
@@ -31,7 +32,7 @@ function checkAuth(req: NextRequest) {
 //  · DM (contacted_via='instagram'): solo actualiza outreach_dm con el
 //    siguiente draft y pone tag='Toca DM follow-up' para que Mariano lo
 //    mande a mano desde Instagram (Meta no permite bot DMs).
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   // Web oculta (lib/site-status.ts): nada de captación, emails ni contenido hacia fuera
   if (await isSiteHidden()) return NextResponse.json({ ok: true, skipped: 'web oculta' })
   if (!checkAuth(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
@@ -128,4 +129,13 @@ export async function POST(req: NextRequest) {
     failed,
     logs,
   })
+}
+
+// Torre de control: este endpoint es trabajo del agente «seguir». Solo
+// corre si está activado, sin pausa y dentro de sus topes (lib/agents/runtime.ts).
+export async function POST(req: NextRequest) {
+  if (!checkAuth(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  const run = await runAgent('seguir', 'Seguimientos a proveedores', () => handlePOST(req))
+  if (run.ran) return run.result
+  return NextResponse.json({ ok: true, skipped: `Torre de control: ${run.reason}` })
 }

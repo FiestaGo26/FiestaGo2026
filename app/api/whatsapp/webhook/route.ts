@@ -15,6 +15,7 @@ import {
 } from '@/lib/whatsapp'
 import { handleCeoWhatsappCommand } from '@/lib/ceo-whatsapp'
 import { sendEmail } from '@/lib/resend'
+import { canRun, runAgent } from '@/lib/agents/runtime'
 import { generateClientReply, isHumanHours, type ClientTurn } from '@/lib/client-assistant'
 import { generateReply, countPlazasConSelloRestantes, mentionsQuoteGen, getButtonReply, type AgentTurn } from '@/lib/fiestago-agent'
 
@@ -345,12 +346,21 @@ async function handleInbound(supabase: any, msg: any) {
     await supabase.from('providers').update({ quote_gen_bucket: bucket }).eq('id', provider.id)
   }
 
+  // Torre de control: solo responde si el agente «Atender» está activado,
+  // sin pausar y dentro de su tope (lib/agents/runtime.ts). Si no, el
+  // mensaje queda guardado y sin respuesta automática.
+  const gate = await canRun('atender')
+  if (!gate.ok) {
+    console.warn(`[whatsapp webhook] Atender no responde a ${provider.id}: ${gate.reason}`)
+    return
+  }
+
   let reply: string
   if (hardcodedReply) {
     reply = hardcodedReply
   } else {
     try {
-      reply = await generateReply({
+      const run = await runAgent('atender', `Responder por WhatsApp a ${provider.name}`, () => generateReply({
         provider: {
           name: provider.name,
           category: provider.category,
@@ -360,7 +370,12 @@ async function handleInbound(supabase: any, msg: any) {
         plazasConSello,
         quoteGenAllowed: bucket === 'treatment',
         history,
-      })
+      }))
+      if (!run.ran) {
+        console.warn(`[whatsapp webhook] Atender no responde a ${provider.id}: ${run.reason}`)
+        return
+      }
+      reply = run.result
     } catch (err: any) {
       console.error('[whatsapp webhook] Claude generateReply falló:', err?.message)
       await supabase.from('whatsapp_messages').insert({
@@ -535,7 +550,10 @@ async function answerClientOutOfHours(supabase: any, fromNumber: string, body: s
 
   let reply = ''
   try {
-    reply = await generateClientReply(turns)
+    // Torre de control: sin «Atender» activado (o en pausa / tope) no hay
+    // respuesta de IA; queda el acuse de recibo de siempre.
+    const run = await runAgent('atender', 'Responder WhatsApp de cliente fuera de horario', () => generateClientReply(turns))
+    if (run.ran) reply = run.result
   } catch (err: any) {
     console.error('[whatsapp webhook] asistente de clientes falló:', err?.message)
   }

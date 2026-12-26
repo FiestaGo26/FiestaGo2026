@@ -14,6 +14,7 @@
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs'
 import { resolve, join } from 'path'
+import { torreStart } from '../torre-client.mjs'
 
 // ── .env ──────────────────────────────────────────────────────────
 function loadEnv() {
@@ -416,6 +417,11 @@ async function main() {
     process.exit(0)
   }
 
+  // Torre de control: solo genera si el agente «Contenido» está activado,
+  // sin pausa y con tope diario y de coste disponibles.
+  const torre = await torreStart('contenido', `Posts de marketing en el PC (Flux/Kling) ×${plan.length}`, plan.length)
+  if (!torre.ok) { console.error(`❌ ${torre.reason}`); process.exit(1) }
+
   // Generate
   let ok = 0, fail = 0
   for (const template of plan) {
@@ -423,11 +429,17 @@ async function main() {
       const post = await generatePost(template)
       updateIndex(post, template)
       ok++
+      // Coste estimado del propio script (≈0,50 $ vídeo Kling, ≈0,04 $ imagen Flux)
+      await torre.cost(template.media === 'video' ? 'fal.ai Kling (estimado)' : 'fal.ai Flux (estimado)',
+        (template.media === 'video' ? 0.5 : 0.04) * Number(process.env.TORRE_USD_EUR || 0.92))
+      await torre.log(`Post generado: ${template.label}`)
     } catch (err) {
       console.log(`   ✗ Error: ${err.message}`)
+      await torre.log(`Error en ${template.label}: ${err.message}`, 'error')
       fail++
     }
   }
+  await torre.finish(fail === 0 || ok > 0, { ok, fail })
 
   console.log(`\n${'═'.repeat(56)}`)
   console.log(`🎉 Hecho · ${ok} generados · ${fail} fallidos`)

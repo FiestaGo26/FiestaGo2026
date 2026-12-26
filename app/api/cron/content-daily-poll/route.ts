@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { canRun } from '@/lib/agents/runtime'
 import { createAdminClient } from '@/lib/supabase'
 import { getVideoStatus, isConfigured } from '@/lib/heygen'
 import { sendText, isValidPhoneE164ES } from '@/lib/whatsapp'
@@ -21,6 +22,9 @@ function checkAuth(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   if (!checkAuth(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  // Torre de control: recoger el vídeo también es trabajo de «Contenido» (sin contar tope: corre cada 10 min)
+  const gate = await canRun('contenido')
+  if (!gate.ok) return NextResponse.json({ ok: true, skipped: `Torre de control: ${gate.reason}` })
   if (!isConfigured()) return NextResponse.json({ error: 'HeyGen no configurado' }, { status: 500 })
 
   const supabase = createAdminClient()

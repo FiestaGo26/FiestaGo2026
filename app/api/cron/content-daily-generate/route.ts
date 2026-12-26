@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { runAgent } from '@/lib/agents/runtime'
 import { isSiteHidden } from '@/lib/site-status'
 import { createAdminClient } from '@/lib/supabase'
 import { pickPillarForToday, pickTopic, generateContent, PILLARS, activeMode } from '@/lib/content-planner'
@@ -30,7 +31,7 @@ function checkAuth(req: NextRequest) {
   return false
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   // Web oculta (lib/site-status.ts): nada de captación, emails ni contenido hacia fuera
   if (await isSiteHidden()) return NextResponse.json({ ok: true, skipped: 'web oculta' })
   if (!checkAuth(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
@@ -128,4 +129,13 @@ export async function POST(req: NextRequest) {
     await supabase.from('ops_log').insert({ kind: 'content_generate', ok: false, detail: { error: String(err.message).slice(0, 1000), force } })
     return NextResponse.json({ error: err.message }, { status: 500 })
   }
+}
+
+// Torre de control: este endpoint es trabajo del agente «contenido». Solo
+// corre si está activado, sin pausa y dentro de sus topes (lib/agents/runtime.ts).
+export async function POST(req: NextRequest) {
+  if (!checkAuth(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  const run = await runAgent('contenido', 'Vídeo diario (guion + HeyGen)', () => handlePOST(req))
+  if (run.ran) return run.result
+  return NextResponse.json({ ok: true, skipped: `Torre de control: ${run.reason}` })
 }
